@@ -1,0 +1,8 @@
+{
+  "appId": "id.jtp.app",
+  "appName": "Sahabat Tani",
+  "webDir": "www",
+  "plugins": {
+    "CapacitorSQLite": { "androidIsEncryption": false, "iosIsEncryption": false }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "jtp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test/auth.test.mjs && node test/api.test.mjs && node test/hitung.test.mjs && node test/db.test.mjs && node test/migrasi.test.mjs && node test/sinkron.test.mjs",
+    "assets": "capacitor-assets generate --iconBackgroundColor=#fefdf9 --splashBackgroundColor=#fefdf9",
+    "sync": "cap sync",
+    "android": "cap run android",
+    "ios": "cap run ios"
+  },
+  "dependencies": {
+    "@capacitor-community/sqlite": "^7.0.0",
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/filesystem": "^7.0.0",
+    "@capacitor/ios": "^7.0.0",
+    "@capacitor/local-notifications": "^7.0.7",
+    "@capacitor/share": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.0",
+    "@capacitor/cli": "^7.0.0"
+  }
+}
