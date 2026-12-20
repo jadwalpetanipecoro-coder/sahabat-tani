@@ -10,4 +10,5 @@ android/app/build/
 android/.gradle/
 android/local.properties
 *.idsig
-.md
+.md!README.md
+PROGRESS.md

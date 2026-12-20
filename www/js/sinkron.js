@@ -109,7 +109,7 @@ export function normalisasiReferensi(res) {
       if (!x || typeof x !== 'object') return null;
       const jenis = x.jenis ?? x.kode ?? x.slug ?? x.id ?? '';
       const nama = x.nama ?? x.nama_id ?? x.label ?? x.title ?? '';
-      return jenis ? { jenis: String(jenis), nama: String(nama) } : null;
+      return jenis ? { jenis: String(jenis), nama: String(nama), ...(x.rekomendasi_aksi ? { rekomendasi_aksi: String(x.rekomendasi_aksi) } : {}) } : null; // rekomendasi_aksi dipakai kartu penanganan di home.js
     })
     .filter(Boolean);
 }
@@ -243,32 +243,35 @@ export function bulatkanTanggal(tanggalIso) {
   return `${teks.slice(0, 7)}-01`;
 }
 
+// Nilai di luar rentang server dibuang, bukan dipotong: pemotongan memiringkan rata-rata komunitas.
+const dalam = (v, min, max) => Number.isFinite(v) && v >= min && v <= max;
+
 export function bentukPayloadSiklus(wilayahKode, siklus, aktivitas = []) {
   if (!RE_ADM4.test(String(wilayahKode || ''))) throw new Error('Kode wilayah ADM4 tidak valid');
+  const semai = Math.round(Number(siklus.lama_semai)), tanam = Math.round(Number(siklus.lama_tanam)), hasil = Number(siklus.produktivitas_kg_ha);
+  if (!dalam(semai, 1, 60) || !dalam(tanam, 40, 200) || !dalam(hasil, 0, 25000)) {
+    throw Object.assign(new Error('Data siklus di luar rentang yang diterima server'), { status: 422 }); // statusGagal: 2 = tidak dikirim lagi
+  }
   const terlihat = new Set();
   const kegiatan = [];
   for (const a of aktivitas) {
     if (!['pemupukan', 'penyemprotan', 'penyiraman'].includes(a.jenis)) continue;
     const masa = a.masa === 'semai' ? 'semai' : 'tanam';
-    const urutanKe = Math.min(20, Math.max(1, Math.round(Number(a.urutan_ke || 1))));
+    const urutanKe = Math.round(Number(a.urutan_ke)), hariKe = Math.round(Number(a.hari_ke));
+    if (!dalam(urutanKe, 1, 20) || !dalam(hariKe, 0, 200)) continue;
     const kunci = `${a.jenis}:${masa}:${urutanKe}`;
     if (terlihat.has(kunci)) continue;
     terlihat.add(kunci);
-    kegiatan.push({
-      jenis: a.jenis,
-      masa,
-      urutan_ke: urutanKe,
-      hari_ke: Math.min(200, Math.max(0, Math.round(Number(a.hari_ke || 0))))
-    });
+    kegiatan.push({ jenis: a.jenis, masa, urutan_ke: urutanKe, hari_ke: hariKe });
     if (kegiatan.length >= 60) break;
   }
   return {
     kontribusi_uuid: siklus.kontribusi_uuid || crypto.randomUUID(),
     wilayah_kode: wilayahKode,
-    usia_semai_hari: Math.min(60, Math.max(1, Math.round(Number(siklus.lama_semai || 1)))),
-    usia_tanam_hari: Math.min(200, Math.max(40, Math.round(Number(siklus.lama_tanam || 40)))),
+    usia_semai_hari: semai,
+    usia_tanam_hari: tanam,
     tanggal_panen: bulatkanTanggal(siklus.tanggal_panen),
-    produktivitas_kg_ha: Math.min(25000, Math.max(0, Number(siklus.produktivitas_kg_ha || 0))),
+    produktivitas_kg_ha: hasil,
     kegiatan
   };
 }
@@ -331,6 +334,23 @@ async function tanganiGagal(tabel, id, uuid, err, gagalMap) {
   return 0;
 }
 
+// Dipanggil saat "Berbagi Data Panen Anonim" dinyalakan: riwayat sebelum hari ini tidak ikut terkirim (persetujuan tidak berlaku surut).
+export async function lewatiRiwayat(uid) {
+  const hari = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  await run(
+    `UPDATE siklus_tanam SET kontribusi_status = 2
+     WHERE kontribusi_status = 0 AND tanggal_panen IS NOT NULL AND substr(tanggal_panen, 1, 10) < ?
+       AND lahan_id IN (SELECT id FROM lahan WHERE pengguna_id = ?)`,
+    [hari, uid]
+  );
+  await run(
+    `UPDATE kejadian_gangguan SET kontribusi_status = 2
+     WHERE kontribusi_status = 0 AND tanggal_kejadian IS NOT NULL AND tanggal_kejadian <> '' AND substr(tanggal_kejadian, 1, 10) < ?
+       AND siklus_id IN (SELECT s.id FROM siklus_tanam s JOIN lahan l ON l.id = s.lahan_id WHERE l.pengguna_id = ?)`,
+    [hari, uid]
+  );
+}
+
 export async function sinkronAntrean(uid, { paksa = false } = {}) {
   const [profil] = await q('SELECT wilayah_kode, setuju_kontribusi FROM profil_pengguna WHERE id = ?', [uid]);
   if (!profil?.setuju_kontribusi || !RE_ADM4.test(String(profil?.wilayah_kode || ''))) return;
@@ -371,7 +391,7 @@ export async function sinkronAntrean(uid, { paksa = false } = {}) {
           lama_semai: selisihHari(s.ms, s.tt),
           lama_tanam: selisihHari(s.tt, s.tp),
           tanggal_panen: s.tp,
-          produktivitas_kg_ha: s.luas > 0 ? Number(s.kg || 0) / (Number(s.luas) / 10000) : 0
+          produktivitas_kg_ha: s.luas > 0 && s.kg != null ? Number(s.kg) / (Number(s.luas) / 10000) : NaN // tanpa luas/hasil: ditolak, bukan 0 palsu
         },
         kegiatan
       );

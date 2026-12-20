@@ -3,7 +3,7 @@ import { esc, rp, angka, tgl, sewaSiklus } from './hitung.js';
 import { bagikan, impor } from './cadangan.js';
 import { q, run, sesi, bentrok } from './db.js';
 import { hash, verify, MIN, EMAIL, cekPass } from './auth.js';
-import { cariWilayah, namaWilayahDariKode, RE_ADM4 } from './sinkron.js';
+import { cariWilayah, namaWilayahDariKode, RE_ADM4, lewatiRiwayat } from './sinkron.js';
 
 const inisial = (n) => n.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 const app = document.getElementById('app');
@@ -292,6 +292,8 @@ export function pasang({ nama, email, keluar, ke }) {
         const b = await bentrok(v.u, em, sesi.uid);
         if (b) throw salah(b);
         const namaDesa = v.wk ? (v.wn || await namaWilayahDariKode(v.wk).catch(() => '') || null) : null;
+        // Sebelum UPDATE: bila gagal, persetujuan belum aktif.
+        if (v.sk === '1' && Number(s.setuju) !== 1) await lewatiRiwayat(sesi.uid);
         await run(
           'UPDATE profil_pengguna SET nama_pengguna = ?, email = ?, username = ?, wilayah_kode = ?, wilayah_nama = ?, setuju_kontribusi = ? WHERE id = ?',
           [v.n, em, v.u, v.wk || null, namaDesa, v.sk === '1' ? 1 : 0, sesi.uid]

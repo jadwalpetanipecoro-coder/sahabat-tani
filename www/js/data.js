@@ -1,7 +1,7 @@
 import { q, exec, sesi } from './db.js';
 import { ubahLahan } from './lahan.js';
 import { sewaLahan } from './sewa.js';
-import { rangka, pasang, geser, nm, donat, baris, chip, urut, hero, navigasi, modal as dialog } from './ui.js';
+import { rangka, pasang, geser, nm, donat, baris, chip, urut, hero, navigasi, hum, modal as dialog } from './ui.js';
 import { hariIni, usia, rataKegiatan, angka, esc, bulanTahun, statusSewa, tgl } from './hitung.js';
 
 const app = document.getElementById('app');
@@ -49,7 +49,7 @@ function kartu(l, A, today, sw = [], gg = []) {
   const masa = (m, t, d) => `<p class="sub">Siklus ${t}</p>`
     + JENIS.map((j) => baris(`Jumlah ${nm(j)}`, kali(A.filter((a) => a.sid === l.sid && a.masa === m && a.jenis === j).length))).join('')
     + baris(`Usia Siklus ${t}`, hari(d));
-  const gangguan = '<p class="sub">Gangguan</p>' + (gg.length ? gg.map((x) => baris(`${JG[x.jenis] ?? esc(x.jenis)} · ${FASE[x.fase] ?? esc(x.fase)}`, `${tgl(x.tgl)} · ${x.parah}/5`)).join('') : baris('Jumlah Gangguan', kali(0)));
+  const gangguan = '<p class="sub">Gangguan</p>' + (gg.length ? gg.map((x) => baris(`${JG[x.jenis] ?? esc(hum(x.jenis))} · ${FASE[x.fase] ?? esc(x.fase)}`, `${tgl(x.tgl)} · ${x.parah}/5`)).join('') : baris('Jumlah Gangguan', kali(0)));
   return hero('Lahan', esc(l.nama), `<span class="pil" data-s="${l.status}">${l.status === 'panen' ? `Panen ${l.no}` : STATUS[l.status]}</span>`)
     + '<div class="tiles">'
     + ubin(`${angka(l.luas)} m²`, 'Luas Lahan')

@@ -362,7 +362,7 @@ const GANGGUAN_BAWAAN = [
 // opt_padi.jenis_gangguan (diisi admin) dipakai bila ada; entri yang belum ditautkan dicocokkan lewat nama (mis. "Wereng Coklat" memuat "wereng").
 async function kartuPenanganan(l, jenis) {
   let ref;
-  try { ref = JSON.parse((await q("SELECT payload_json AS j FROM cache_server WHERE kunci = 'referensi_gangguan'"))[0]?.j ?? '[]').find((x) => x?.kode === jenis); } catch { /* tanpa referensi */ }
+  try { ref = JSON.parse((await q("SELECT payload_json AS j FROM cache_server WHERE kunci = 'referensi_gangguan'"))[0]?.j ?? '[]').find((x) => (x?.jenis ?? x?.kode) === jenis); } catch { /* tanpa referensi */ }
   const kata = jenis.replace(/_/g, ' '), semua = (await bacaKonten()).opt, tertaut = semua.filter((x) => x.jenis_gangguan === jenis);
   const opt = (tertaut.length ? tertaut : semua.filter((x) => !x.jenis_gangguan && String(x.nama).toLowerCase().includes(kata))).slice(0, 2);
   const riw = await q('SELECT s.tanggal_mulai_semai AS ms, k.tanggal_kejadian AS t, s.id = ? AS ini FROM kejadian_gangguan k JOIN siklus_tanam s ON s.id = k.siklus_id WHERE s.lahan_id = (SELECT lahan_id FROM siklus_tanam WHERE id = ?) AND k.jenis = ? AND k.terbukti = 1 ORDER BY k.tanggal_kejadian DESC', [l.sid, l.sid, jenis]);
@@ -380,7 +380,7 @@ async function laporGangguan(l, today, profil) {
   try {
     const ref = JSON.parse((await q("SELECT payload_json AS j FROM cache_server WHERE kunci = 'referensi_gangguan'"))[0]?.j ?? '[]');
     if (Array.isArray(ref) && ref.length) {
-      const daftar = ref.filter((x) => GANGGUAN_BAWAAN.some(([j]) => j === x?.kode)).map((x) => [x.kode, x.nama || nm(x.kode)]); // referensi_gangguan: kode = jenis
+      const daftar = ref.filter((x) => x?.jenis ?? x?.kode).map((x) => { const j = x.jenis ?? x.kode; return [j, x.nama || nm(j)]; }); // cache referensi_gangguan: {jenis, nama}; jenis baru dari website tampil tanpa rebuild (server sudah menerimanya lebih dulu, lihat urutan rilis)
       if (daftar.length) opsiJenis = daftar;
     }
   } catch { /* pakai GANGGUAN_BAWAAN */ }
